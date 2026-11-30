@@ -55,6 +55,15 @@ export class AdminArticleUploadComponent implements OnInit {
     ]
   };
 
+  /**
+   * The only formatting the editor keeps: exactly what the toolbar offers.
+   * Without this list Quill keeps everything pasted in, including text colour,
+   * so text copied from a dark-mode page was saved as light grey
+   * (style="color: rgb(230, 237, 243)") and was barely readable on the site.
+   * Opening an existing article also drops such styles, so saving it cleans it.
+   */
+  quillFormats = ['bold', 'italic', 'underline', 'strike', 'blockquote', 'header', 'list', 'indent', 'link'];
+
   categories = [
     'Faith & Spirituality',
     'Christian Living',
@@ -341,8 +350,19 @@ export class AdminArticleUploadComponent implements OnInit {
     const normalizeArticleHtml = (html: string): string => {
       if (!html) return '';
 
+      // Remove inline styles (pasted colours, backgrounds, fonts) and the bare
+      // <span> wrappers they leave. The site's stylesheet decides how article
+      // text looks; a pasted dark-mode colour made text light grey on the page.
+      // Done here so it also cleans articles that already contain such styles.
+      let cleaned = html.replace(/\sstyle="[^"]*"/gi, '');
+      let previous: string;
+      do {
+        previous = cleaned;
+        cleaned = cleaned.replace(/<span>([^<]*(?:<(?!\/?span\b)[^<]*)*)<\/span>/gi, '$1');
+      } while (cleaned !== previous);
+
       // Preserve HTML structure, normalize text spacing artifacts from editor paste/import.
-      return html
+      return cleaned
         .replace(/\t+/g, ' ')          // tabs -> space
         .replace(/&nbsp;/g, ' ')       // non-breaking spaces -> normal space
         .replace(/ {2,}/g, ' ')        // collapse repeated spaces

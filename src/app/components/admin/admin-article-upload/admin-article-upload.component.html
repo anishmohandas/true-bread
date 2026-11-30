@@ -124,7 +124,7 @@
         <div class="form-group">
           <label class="form-label required">Content</label>
           <div class="quill-wrapper" [class.quill-error]="f['content'].invalid && f['content'].touched">
-            <quill-editor formControlName="content" [modules]="quillModules"
+            <quill-editor formControlName="content" [modules]="quillModules" [formats]="quillFormats"
               placeholder="Write article content here...">
             </quill-editor>
           </div>

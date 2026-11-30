@@ -151,6 +151,9 @@ server {
     }
 
     location /api/ {
+        # Admin uploads: issue PDFs up to 50 MB plus a cover image. nginx's
+        # default of 1 MB rejects them with "413 Request Entity Too Large".
+        client_max_body_size 60m;
         proxy_pass http://127.0.0.1:3000;
         proxy_http_version 1.1;
         proxy_set_header Host $host;
