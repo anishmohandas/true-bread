@@ -83,6 +83,28 @@ export class PreloaderComponent implements OnInit {
         } else {
           console.error('Could not find .final-line element');
         }
+
+        // Prepare "True Bread" to grow with a transform only. Animating fontSize
+        // re-laid-out the page and redrew the text on every frame (~50 frames),
+        // which stuttered on iPhones. Switch to the final font size once now,
+        // shrunk back with scale so nothing visibly changes (the text stays
+        // centred either way); the grow step below then animates scale alone.
+        // Drawing the text at its final size also keeps it sharp as it grows.
+        // Done here, during the pause before growing, so the grow tween reads
+        // this scale as its starting value.
+        const h1 = document.querySelector('.line-wrapper.final-line h1') as HTMLElement | null;
+        if (h1) {
+          // styles.scss gives every element a 0.01ms transition on phones, so a
+          // font-size change would itself "animate" and couldn't be read back
+          // straight away. GSAP drives this heading, so switch transitions off.
+          h1.style.setProperty('transition', 'none', 'important');
+          const startPx = parseFloat(getComputedStyle(h1).fontSize);
+          const endPx = window.innerWidth * 0.12; // 12vw
+          h1.style.fontSize = '12vw';
+          if (startPx > 0 && endPx > 0) {
+            gsap.set(h1, { scale: startPx / endPx, force3D: true, lazy: false });
+          }
+        }
       })
       .to(".line-wrapper.final-line", {
         duration: 1.5,
@@ -97,13 +119,14 @@ export class PreloaderComponent implements OnInit {
         onStart: () => console.log('Adjusting pre-loader-container padding'),
         onComplete: () => console.log('Completed adjusting pre-loader-container padding')
       }, "<")
+      // Grow "True Bread": transform only (prepared above), no font-size change
       .to(".line-wrapper.final-line h1", {
         scale: 1.1,
-        fontSize: "12vw",
         duration: 1.5,
         ease: "power2.inOut",
-        onStart: () => console.log('Adjusting final line font size'),
-        onComplete: () => console.log('Completed adjusting final line font size')
+        force3D: true,
+        onStart: () => console.log('Growing final line'),
+        onComplete: () => console.log('Completed growing final line')
       })
       .to({}, { duration: 1 })
       // Simply slide the preloader up

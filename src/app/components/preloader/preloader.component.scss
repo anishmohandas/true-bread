@@ -72,7 +72,7 @@
       -webkit-text-stroke: 0;
       text-stroke: 0;
       transform-origin: center center;
-      will-change: transform, font-size, top, left;
+      will-change: transform;
 
       &::before {
         content: 'True Bread.';
@@ -93,7 +93,13 @@
   .final-line {
     position: relative;
     transform-origin: center center;
-    will-change: transform, font-size, top, left;
+
+    // Once the reveal is done (the `scaled` class is added), let the growing
+    // text overflow the line: it now grows with a transform, which the
+    // line's overflow: hidden (needed for the slide-up reveal) would clip.
+    &.scaled {
+      overflow: visible;
+    }
   }
 }
 

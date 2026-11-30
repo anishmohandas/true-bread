@@ -83,6 +83,13 @@ export class HeaderComponent implements OnInit, OnDestroy {
     this.animationService.hasSeenPreloader$.subscribe(seen => {
       //console.log('Preloader seen:', seen);
       this.showNav = seen;
+      // The header bar only exists once showNav is true. After the preloader,
+      // the home page has usually already reported "in the latest issue
+      // section" by then, so updateHeaderVisibility found no bar to hide and
+      // the logo sat on top of the page. Re-apply the state once it renders.
+      if (seen) {
+        setTimeout(() => this.updateHeaderVisibility());
+      }
     });
 
     // Subscribe to latest issue section state
