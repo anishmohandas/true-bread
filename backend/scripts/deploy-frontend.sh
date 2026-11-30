@@ -75,7 +75,10 @@ check_site() {
 
   status="$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$SITE_URL/?v=$(date +%s)")"
   body="$(curl -s --max-time 20 "$SITE_URL/?v=$(date +%s)")"
-  if [ "$status" = "200" ] && printf '%s' "$body" | grep -q '<app-root'; then
+  # Match in bash, not with `printf | grep -q`: index.html is over 64 KB, so
+  # grep -q can exit before printf finishes writing, printf dies of SIGPIPE
+  # and pipefail reports a healthy page as broken (this reverted a good deploy).
+  if [ "$status" = "200" ] && [[ "$body" == *"<app-root"* ]]; then
     ok "home page loads ($SITE_URL, HTTP $status)"
   else
     bad "home page: HTTP $status, or the page is not the app"; failed=1
@@ -83,7 +86,7 @@ check_site() {
 
   # The main JavaScript bundle named in the live index.html must load,
   # or visitors get a blank page.
-  bundle="$(printf '%s' "$body" | grep -o 'src="main-[A-Za-z0-9]*\.js"' | head -1 | cut -d'"' -f2)"
+  bundle="$(grep -o 'src="main-[A-Za-z0-9]*\.js"' <<<"$body" | head -1 | cut -d'"' -f2)"
   if [ -z "$bundle" ]; then
     bad "could not find the main script in the home page"; failed=1
   else
