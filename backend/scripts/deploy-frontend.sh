@@ -5,7 +5,7 @@
 # does not pass its checks afterwards.
 #
 # Run on the VPS as root:
-#   sudo bash /var/www/truebread-backend/scripts/deploy-frontend.sh
+#   bash /var/www/truebread-backend/scripts/deploy-frontend.sh   (as root; no sudo)
 #
 # What it does:
 #   1. Clones main into /tmp and builds it. Any failure here stops the script;
@@ -105,8 +105,24 @@ check_site() {
 echo "True Bread frontend deploy  ($(date))"
 echo "Branch: $BRANCH   Web root: $WEBROOT   Site: $SITE_URL"
 
-[ "$(id -u)" -eq 0 ] || stop "run this as root: sudo bash $0"
+[ "$(id -u)" -eq 0 ] || stop "run this as root (bash $0 from a root shell)"
 command -v rsync >/dev/null 2>&1 || stop "rsync is not installed (apt-get install -y rsync)"
+
+# Angular 20 needs Node 20.19+ (or 22.12+). The system Node on this server is
+# older; a newer one is installed with nvm, which a non-login shell (or sudo,
+# which resets PATH) does not load. Load it here if it is installed.
+NVM_SH="${NVM_DIR:-$HOME/.nvm}/nvm.sh"
+if [ -s "$NVM_SH" ]; then
+  # shellcheck disable=SC1090
+  . "$NVM_SH"
+  nvm use --silent default >/dev/null 2>&1 || true
+fi
+NODE_VERSION="$(node -v 2>/dev/null)"
+node -e '
+  const [maj, min] = process.versions.node.split(".").map(Number);
+  process.exit((maj === 20 && min >= 19) || (maj === 22 && min >= 12) || maj >= 24 ? 0 : 1);
+' 2>/dev/null || stop "Node ${NODE_VERSION:-not found} is too old for Angular 20 (needs 20.19+ or 22.12+). Install one with: nvm install 22 && nvm alias default 22"
+echo "Node $NODE_VERSION"
 
 # ── 1. Build ────────────────────────────────────────────────────────────────
 step "Cloning $BRANCH and building"

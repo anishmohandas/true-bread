@@ -22,38 +22,50 @@ git ls-remote --symref https://github.com/anishmohandas/true-bread.git HEAD
 
 ## B. Backend Deploy (Safe Sequence)
 
+`/var/www/truebread-backend` is **not** a git checkout: it holds a copy of the
+repo's `backend/` folder. Clone `main` to /tmp and copy `backend/` over it, never
+touching the server-only `.env`, `node_modules/`, `dist/`, `logs/` and `uploads/`.
+(The repo tracks `backend/.env` and `backend/node_modules`; copying those would
+overwrite the production settings and native modules.)
+
 ```bash
 BACKEND_DIR=/var/www/truebread-backend
-REPO_URL=https://github.com/anishmohandas/true-bread.git
+SRC=/tmp/tb-backend-deploy
+
+# Backup (without node_modules)
+rm -rf /var/www/truebread-backend.backup
+rsync -a --exclude node_modules/ $BACKEND_DIR/ /var/www/truebread-backend.backup/
+
+# Get main
+rm -rf $SRC && git clone --depth 1 -b main https://github.com/anishmohandas/true-bread.git $SRC
+git -C $SRC log -1 --oneline
+
+# Preview (-n) what will be copied; .env and node_modules must NOT appear
+rsync -ani --exclude '.env' --exclude '.env.*' --exclude 'node_modules/' --exclude 'dist/' --exclude 'logs/' --exclude 'uploads/' --exclude 'public/uploads/' $SRC/backend/ $BACKEND_DIR/ | head -60
+
+# Copy the new code in, then remove source files deleted in the repo (src/ only)
+rsync -a --exclude '.env' --exclude '.env.*' --exclude 'node_modules/' --exclude 'dist/' --exclude 'logs/' --exclude 'uploads/' --exclude 'public/uploads/' $SRC/backend/ $BACKEND_DIR/
+rsync -a --delete $SRC/backend/src/ $BACKEND_DIR/src/
 
 cd $BACKEND_DIR
-git fetch --all
-git checkout main
-git reset --hard origin/main
 
 # DB host fix (avoid localhost/IPv6 socket issues)
 sed -i 's/^DB_HOST=.*/DB_HOST=127.0.0.1/' .env
 sed -i 's/^DB_PORT=.*/DB_PORT=3306/' .env
 
-# Admin uploads (article images, issue PDFs) are saved straight into the live
-# frontend's assets folder. Add the setting once if .env does not have it yet.
+# Admin uploads (article images, issue PDFs, covers) are saved straight into the
+# live frontend's assets folder. Add the setting once if .env does not have it yet.
 grep -q '^FRONTEND_ASSETS_DIR=' .env || echo 'FRONTEND_ASSETS_DIR=/var/www/truebread-frontend/assets' >> .env
 
 npm install
-
-# Ensure local binaries are executable
 find node_modules/.bin -type f -exec chmod +x {} \;
 
-# Build safely
-rm -rf dist
-node node_modules/rimraf/dist/esm/bin.mjs dist
-node node_modules/typescript/bin/tsc
-npm run copy-assets
+# Build over the existing dist and restart only if the build succeeds,
+# so a failed build leaves the running backend in place
+node node_modules/typescript/bin/tsc && npm run copy-assets && pm2 restart true-bread-backend --update-env && pm2 save
 
-# PM2 restart
-pm2 delete true-bread-backend || true
-pm2 start dist/server.js --name true-bread-backend --cwd $BACKEND_DIR --update-env
-pm2 save
+# Check: must print "Admin uploads go to /var/www/truebread-frontend/assets"
+pm2 logs true-bread-backend --lines 50 --nostream | grep "Admin uploads"
 ```
 
 ---
@@ -64,7 +76,8 @@ pm2 save
 first and an automatic revert if the site fails its checks afterwards:
 
 ```bash
-sudo bash /var/www/truebread-backend/scripts/deploy-frontend.sh
+# from a root shell; not via sudo, which resets PATH and can pick an old Node
+bash /var/www/truebread-backend/scripts/deploy-frontend.sh
 ```
 
 It builds `main` in `/tmp`, runs `check-upload-setup.sh` (stops if it fails;
@@ -257,14 +270,13 @@ curl -sS https://thetruebread.com/api/articles/seven-symbols-crucifixion | head 
 
 ## A. Backend Rollback
 
+Restore the copy made at the start of section B (the folder is not a git
+checkout, so there is no `git reset` here):
+
 ```bash
+rsync -a --exclude node_modules/ /var/www/truebread-backend.backup/ /var/www/truebread-backend/
 cd /var/www/truebread-backend
-git reflog --oneline -n 10
-git reset --hard <last-good-commit>
-npm install
-node node_modules/typescript/bin/tsc
-npm run copy-assets
-pm2 restart true-bread-backend --update-env
+node node_modules/typescript/bin/tsc && npm run copy-assets && pm2 restart true-bread-backend --update-env
 ```
 
 ## B. Frontend Rollback
