@@ -14,7 +14,13 @@ export const authenticateAdmin = (req: AdminRequest, res: Response, next: NextFu
     return;
   }
 
-  const jwtSecret = process.env.JWT_SECRET || 'truebread-admin-secret-key';
+  // No fallback key: one written in this repository would let anyone sign
+  // their own admin token.
+  const jwtSecret = process.env.JWT_SECRET;
+  if (!jwtSecret) {
+    res.status(503).json({ error: 'Admin login is not configured on the server.' });
+    return;
+  }
 
   try {
     const decoded = jwt.verify(token, jwtSecret) as { username: string };

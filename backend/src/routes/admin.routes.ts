@@ -268,22 +268,22 @@ router.post('/login', async (req, res) => {
 
   const adminUsername = process.env.ADMIN_USERNAME || 'admin';
   const adminPasswordHash = process.env.ADMIN_PASSWORD_HASH || '';
-  const jwtSecret = process.env.JWT_SECRET || 'truebread-admin-secret-key';
+  const jwtSecret = process.env.JWT_SECRET || '';
+
+  // No built-in fallbacks: a missing hash used to mean the password "admin123",
+  // and a missing JWT_SECRET a signing key published in this repository, which
+  // would let anyone create an admin login. Refuse instead, and say why.
+  if (!adminPasswordHash || !jwtSecret) {
+    console.error('Admin login is not configured: set ADMIN_PASSWORD_HASH and JWT_SECRET in backend/.env');
+    return res.status(503).json({ error: 'Admin login is not configured on the server.' });
+  }
 
   if (username !== adminUsername) {
     return res.status(401).json({ error: 'Invalid credentials.' });
   }
 
   try {
-    let isValid = false;
-
-    if (adminPasswordHash) {
-      isValid = await bcrypt.compare(password, adminPasswordHash);
-    } else {
-      // Fallback for development: plain password from env
-      const plainPassword = process.env.ADMIN_PASSWORD || 'admin123';
-      isValid = password === plainPassword;
-    }
+    const isValid = await bcrypt.compare(password, adminPasswordHash);
 
     if (!isValid) {
       return res.status(401).json({ error: 'Invalid credentials.' });
