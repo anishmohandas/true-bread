@@ -514,15 +514,27 @@ router.put('/articles/:id', authenticateAdmin, handleUpload(uploadArticleImage.s
 
 // DELETE an article
 router.delete('/articles/:id', authenticateAdmin, async (req, res) => {
+  // article_images and article_tags reference articles with ON DELETE NO ACTION,
+  // and articles added by SQL script have rows in both, so delete those first
+  // (in one transaction) or MySQL refuses to delete the article.
+  const conn = await pool.getConnection();
   try {
-    const [result] = await pool.query('DELETE FROM articles WHERE id = ?', [req.params.id]);
+    await conn.beginTransaction();
+    await conn.query('DELETE FROM article_tags WHERE article_id = ?', [req.params.id]);
+    await conn.query('DELETE FROM article_images WHERE article_id = ?', [req.params.id]);
+    const [result] = await conn.query('DELETE FROM articles WHERE id = ?', [req.params.id]);
     if ((result as any).affectedRows === 0) {
+      await conn.rollback();
       return res.status(404).json({ error: 'Article not found.' });
     }
+    await conn.commit();
     res.json({ status: 'success', message: 'Article deleted.' });
   } catch (error: any) {
+    await conn.rollback().catch(() => {});
     console.error('Error deleting article:', error);
     res.status(500).json({ error: 'Failed to delete article.' });
+  } finally {
+    conn.release();
   }
 });
 
