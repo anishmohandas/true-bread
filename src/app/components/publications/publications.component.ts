@@ -124,6 +124,10 @@ export class PublicationsComponent implements OnInit, AfterViewInit, OnDestroy {
       next: (publications) => {
         this.publications = publications;
         this.years = [...new Set(publications.map(pub => pub.year))].sort((a, b) => b - a);
+        // Start on the current year; if it has no issues yet (early January),
+        // the most recent year that does. "All" stays one click away.
+        const currentYear = new Date().getFullYear();
+        this.selectedYear = this.years.includes(currentYear) ? currentYear : (this.years[0] ?? null);
         this.loading = false;
 
         // Multiple resize triggers to ensure proper height calculation
