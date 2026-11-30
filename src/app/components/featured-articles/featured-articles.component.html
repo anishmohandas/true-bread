@@ -20,10 +20,10 @@
   <div class="horizontal-scroll-wrapper" *ngIf="!loading && !error">
     <div class="horizontal slide-track" tabindex="0">
       <!-- Show actual articles if available -->
-      <div *ngFor="let article of articles; let i = index" class="slide" (click)="navigateToArticle(article.id)">
+      <div *ngFor="let article of visibleArticles; let i = index" class="slide" (click)="navigateToArticle(article.id)">
         <div class="slide-image">
           <img [src]="article.imageUrl || '/assets/images/placeholder.jpg'" [alt]="article.altText || 'Article image'"
-            (error)="handleImageError($event)" loading="lazy" />
+            (error)="handleImageError($event)" loading="lazy" decoding="async" />
         </div>
         <div class="slide-overlay">
           <div class="article-info">
@@ -36,6 +36,20 @@
           <div class="project-arrow">
             <svg viewBox="0 0 24 24" fill="none">
               <path d="M7 17L17 7M17 7H7M17 7V17" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                stroke-linejoin="round" />
+            </svg>
+          </div>
+        </div>
+      </div>
+
+      <!-- Last card: link to the full articles page -->
+      <div *ngIf="articles.length > 0" class="slide view-all-slide" (click)="viewAllArticles()"
+        role="link" tabindex="0" (keydown.enter)="viewAllArticles()">
+        <div class="slide-image">
+          <div class="view-all-content">
+            <p class="view-all-label">View all articles</p>
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M5 12h14M13 6l6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round"
                 stroke-linejoin="round" />
             </svg>
           </div>
